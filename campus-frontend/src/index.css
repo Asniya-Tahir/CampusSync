@@ -1,0 +1,162 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
+
+:root {
+  /* Brand & Accent — Espresso, Walnut, Caramel & Amber Gold */
+  --espresso: #30211D;
+  --cocoa: #4B332B;
+  --walnut: #70513E;
+  --caramel: #C18A55;
+  --gold: #DE9E48;
+  --cream: #F8F3EC;
+
+  --brand: #4B332B;
+  --brand-deep: #30211D;
+  --brand-mid: #70513E;
+  --brand-hover: #30211D;
+  --brand-tint: #F3E9DD;
+  --brand-soft: #C18A55;
+  --gold-soft: #F2D7AE;
+
+  /* Surfaces & Text (Light) */
+  --bg: #F8F3EC;
+  --surface: #FFFFFF;
+  --surface-2: #F4EDE3;
+  --surface-3: #EAE0D2;
+  --line: #E6D9C9;
+  --line-strong: #CEBA9F;
+  --ink: #30211D;
+  --ink-2: #4B332B;
+  --muted: #70513E;
+  --link: #70513E;
+  --on-brand: #F8F3EC;
+
+  /* Semantic Status (harmonized with #30211D–#DE9E48) */
+  --green: #1F6B4B;   --green-bg: #E5F3EC;
+  --amber: #A66510;   --amber-bg: #FDF0D8;
+  --blue: #2F5C86;    --blue-bg: #E7F0F7;
+  --red: #A32738;     --red-bg: #FCE8EB;
+  --violet: #6D4775;  --violet-bg: #F3ECF6;
+  --cyan: #246A73;    --cyan-bg: #E6F4F5;
+  --grey: #70513E;    --grey-bg: #EFE7DC;
+
+  --radius: 14px;
+  --radius-sm: 9px;
+  --radius-xs: 6px;
+  --shadow-sm: 0 1px 2px rgba(48, 33, 29, 0.05), 0 1px 3px rgba(48, 33, 29, 0.06);
+  --shadow-md: 0 10px 26px -6px rgba(48, 33, 29, 0.12), 0 2px 8px -2px rgba(48, 33, 29, 0.06);
+  --shadow: 0 24px 48px -10px rgba(48, 33, 29, 0.28);
+
+  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+
+  font-family: var(--sans);
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--bg);
+  color-scheme: light;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+:root.dark {
+  --brand: #C18A55;
+  --brand-deep: #1E1411;
+  --brand-mid: #4B332B;
+  --brand-hover: #DE9E48;
+  --brand-tint: rgba(222, 158, 72, 0.16);
+  --brand-soft: #C18A55;
+
+  --bg: #1B1210;
+  --surface: #251916;
+  --surface-2: #30211D;
+  --surface-3: #3D2B24;
+  --line: #432E27;
+  --line-strong: #5E4337;
+  --ink: #F8F3EC;
+  --ink-2: #E5D7C6;
+  --muted: #C1A995;
+  --link: #DE9E48;
+  --on-brand: #30211D;
+
+  --green: #6CD09F;   --green-bg: rgba(31, 107, 75, 0.26);
+  --amber: #DE9E48;   --amber-bg: rgba(222, 158, 72, 0.18);
+  --blue: #89B8E6;    --blue-bg: rgba(47, 92, 134, 0.26);
+  --red: #F08A98;     --red-bg: rgba(163, 39, 56, 0.26);
+  --violet: #CEA8D8;  --violet-bg: rgba(109, 71, 117, 0.26);
+  --cyan: #76CCD6;    --cyan-bg: rgba(36, 106, 115, 0.26);
+  --grey: #C9B5A3;    --grey-bg: rgba(193, 138, 85, 0.14);
+
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 12px 28px rgba(0, 0, 0, 0.45);
+  --shadow: 0 24px 48px rgba(0, 0, 0, 0.65);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html { min-width: 320px; background: var(--bg); }
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  font-family: var(--sans);
+  color: var(--ink);
+  background: var(--bg);
+  font-variant-numeric: tabular-nums;
+}
+
+#root { min-height: 100vh; }
+
+h1, h2, h3, h4 {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+p { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+a { color: var(--link); }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+dl, dd { margin: 0; }
+img, svg, video { max-width: 100%; }
+
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+@media (max-width: 768px) { :root { font-size: 14px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.brand-mark {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #30211D;
+  border: 1px solid rgba(222, 158, 72, 0.45);
+  border-radius: 10px;
+  box-shadow: 0 4px 14px rgba(48, 33, 29, 0.35);
+}
+
+.brand-mark img,
+.brand-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
