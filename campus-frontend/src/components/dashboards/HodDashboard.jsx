@@ -28,15 +28,19 @@ export default function HodDashboard({ app }) {
     .reduce((sum, e) => sum + Number(e.expectedParticipants || 0), 0);
 
   const byDept = Object.entries(
-    app.events.reduce((acc, e) => ({ ...acc, [e.department]: (acc[e.department] || 0) + 1 }), {})
+    deptEvents.reduce((acc, e) => ({ ...acc, [e.department || dept || "Department"]: (acc[e.department || dept || "Department"] || 0) + 1 }), {})
   )
     .map(([name, value]) => ({ name, value }))
     .sort((a, b) => b.value - a.value)
     .slice(0, 5);
 
   const byCategory = Object.entries(
-    app.events.reduce((acc, e) => ({ ...acc, [e.type]: (acc[e.type] || 0) + 1 }), {})
+    deptEvents.reduce((acc, e) => ({ ...acc, [e.type]: (acc[e.type] || 0) + 1 }), {})
   ).map(([name, value]) => ({ name, short: name.slice(0, 9), value }));
+
+  const deptMembers = (app.peopleList || []).filter(
+    (u) => !app.user?.department_id || Number(u.department_id) === Number(app.user.department_id)
+  );
 
   return (
     <>
@@ -50,6 +54,9 @@ export default function HodDashboard({ app }) {
           <p>{ROLE_META.HOD.tagline}</p>
         </div>
         <div className="hero-actions">
+          <button type="button" className="btn ghost-light" onClick={() => app.setNav("timetables")}>
+            <Icon name="table" size={16} /> Timetables
+          </button>
           <button type="button" className="btn ghost-light" onClick={() => app.setNav("queue")}>
             <Icon name="check" size={16} /> Approvals ({waiting.length})
           </button>
@@ -102,12 +109,26 @@ export default function HodDashboard({ app }) {
           </Panel>
 
           <div className="two-col-inner">
-            <Panel title="Proposals by Event Type" note="Campus-wide activity distribution.">
-              <BarMetricsChart data={byCategory} empty="No event requests yet." color="#6D28D9" />
+            <Panel title="Department Event Types" note={dept ? `Breakdown within ${dept}.` : "Department event breakdown."}>
+              <BarMetricsChart data={byCategory} empty="No event requests in your department yet." color="#6D28D9" />
             </Panel>
 
-            <Panel title="Department Activity" note="Requests submitted per department.">
-              <HorizontalBarChart data={byDept} empty="No department submissions yet." />
+            <Panel title="Department Faculty & Staff" note={`${deptMembers.length} active member${deptMembers.length === 1 ? "" : "s"} in ${dept || "your department"}.`}>
+              {deptMembers.length ? (
+                <ul className="compact-list">
+                  {deptMembers.slice(0, 6).map((m) => (
+                    <li key={m.user_id}>
+                      <span className="avatar sm">{m.full_name.charAt(0)}</span>
+                      <div>
+                        <strong>{m.full_name}</strong>
+                        <small>{m.role} · {m.email}</small>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <HorizontalBarChart data={byDept} empty="No department submissions yet." />
+              )}
             </Panel>
           </div>
         </div>

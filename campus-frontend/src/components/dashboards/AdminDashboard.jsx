@@ -52,7 +52,7 @@ export default function AdminDashboard({ app }) {
         </div>
         <div className="hero-actions">
           <button type="button" className="btn ghost-light" onClick={() => app.setNav("users")}>
-            <Icon name="shield" size={16} /> Directory ({app.peopleList.length})
+            <Icon name="shield" size={16} /> User Management ({app.peopleList.length})
           </button>
           <button type="button" className="btn ghost-light" onClick={() => app.setNav("venues")}>
             <Icon name="building" size={16} /> Venues ({openVenues}/{app.venues.length})

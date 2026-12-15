@@ -26,6 +26,27 @@ let schemaReadyPromise = null;
 async function runMigration() {
   const client = await pool.connect();
   try {
+    // Fast-path: avoid acquiring AccessExclusiveLock (ALTER TABLE) on cold starts when already migrated
+    const schemaCheck = await client.query(`
+      SELECT
+        to_regclass('public.maintenance_requests') IS NOT NULL AS has_maint,
+        to_regclass('public.system_settings') IS NOT NULL AS has_settings,
+        to_regclass('public.notification_rules') IS NOT NULL AS has_rules,
+        EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'is_active'
+        ) AS has_user_active,
+        EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'approval_history'
+            AND column_name = 'new_decision' AND character_maximum_length >= 120
+        ) AS has_wide_history
+    `);
+    const sc = schemaCheck.rows[0];
+    if (sc?.has_maint && sc?.has_settings && sc?.has_rules && sc?.has_user_active && sc?.has_wide_history) {
+      return;
+    }
+
     await client.query("BEGIN");
 
     // 0. Ensure base CampusSync tables exist (for fresh cloud databases like Neon)
@@ -192,10 +213,39 @@ async function runMigration() {
         ALTER COLUMN decision TYPE VARCHAR(60)
     `);
 
-    // 2. Extend users table for demo isolation & role audit trail
+    // 2. Extend users table for demo isolation, activation status, role audit trail & system locks
     await client.query(`
       ALTER TABLE public.users
-        ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT false
+        ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT false,
+        ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT true
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.system_settings (
+        setting_key VARCHAR(80) PRIMARY KEY,
+        setting_value TEXT,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.maintenance_requests (
+        request_id SERIAL PRIMARY KEY,
+        venue_id INTEGER NOT NULL REFERENCES public.venues(venue_id),
+        requested_by INTEGER NOT NULL REFERENCES public.users(user_id),
+        department_id INTEGER REFERENCES public.departments(department_id),
+        assigned_to INTEGER REFERENCES public.users(user_id),
+        title VARCHAR(200) NOT NULL,
+        issue_category VARCHAR(80) NOT NULL DEFAULT 'General Maintenance',
+        description TEXT NOT NULL,
+        priority VARCHAR(20) NOT NULL DEFAULT 'Normal',
+        status VARCHAR(30) NOT NULL DEFAULT 'Pending',
+        staff_remarks TEXT,
+        history JSONB NOT NULL DEFAULT '[]'::jsonb,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        completed_at TIMESTAMP
+      )
     `);
 
     await client.query(`

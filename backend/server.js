@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const path = require("path");
 const dotenv = require("dotenv");
 
@@ -130,7 +131,7 @@ async function resolveOptionalDepartmentId(department_id) {
 
 app.post("/api/auth/register", async (req, res) => {
   try {
-    const { full_name, email, password, role, department_id } = req.body || {};
+    const { full_name, email, password, confirm_password, role, department_id } = req.body || {};
 
     if (!full_name?.trim() || !email?.trim() || !password) {
       return res.status(400).json({
@@ -153,6 +154,11 @@ app.post("/api/auth/register", async (req, res) => {
     if (password.length < 8) {
       return res.status(400).json({
         message: "Password must be at least 8 characters.",
+      });
+    }
+    if (confirm_password !== undefined && password !== confirm_password) {
+      return res.status(400).json({
+        message: "Password and Confirm Password must match.",
       });
     }
 
@@ -183,9 +189,9 @@ app.post("/api/auth/register", async (req, res) => {
     const passwordHash = await bcrypt.hash(password, 12);
     const result = await pool.query(
       `INSERT INTO public.users
-        (full_name, email, password_hash, role, department_id, is_demo, created_at)
-       VALUES ($1, $2, $3, $4, $5, false, CURRENT_TIMESTAMP)
-       RETURNING user_id, full_name, email, role, department_id, is_demo`,
+        (full_name, email, password_hash, role, department_id, is_demo, is_active, created_at)
+       VALUES ($1, $2, $3, $4, $5, false, true, CURRENT_TIMESTAMP)
+       RETURNING user_id, full_name, email, role, department_id, is_demo, is_active`,
       [full_name.trim(), normalizedEmail, passwordHash, assignedRole, departmentId]
     );
     const user = result.rows[0];
@@ -242,7 +248,7 @@ app.post("/api/auth/login", async (req, res) => {
     }
 
     const result = await pool.query(
-      `SELECT u.user_id, u.full_name, u.email, u.password_hash, u.role, u.department_id, u.is_demo, d.department_name
+      `SELECT u.user_id, u.full_name, u.email, u.password_hash, u.role, u.department_id, u.is_demo, COALESCE(u.is_active, true) AS is_active, d.department_name
        FROM public.users u
        LEFT JOIN public.departments d ON u.department_id = d.department_id
        WHERE LOWER(u.email) = $1`,
@@ -253,6 +259,11 @@ app.post("/api/auth/login", async (req, res) => {
     }
 
     const dbUser = result.rows[0];
+    if (dbUser.is_active === false) {
+      return res.status(403).json({
+        message: "This account has been deactivated. Contact an administrator.",
+      });
+    }
     const passwordMatches = await bcrypt.compare(password, dbUser.password_hash);
     if (!passwordMatches) {
       return res.status(401).json({ message: "Invalid email or password." });
@@ -279,6 +290,151 @@ app.post("/api/auth/login", async (req, res) => {
   }
 });
 
+app.post("/api/auth/bootstrap-admin", async (req, res) => {
+  const configuredSecret = (process.env.ADMIN_BOOTSTRAP_SECRET || "").trim();
+  if (!configuredSecret) {
+    return res.status(503).json({
+      message: "One-time Admin bootstrap is not enabled on this server.",
+    });
+  }
+
+  const providedSecret = String(
+    req.headers["x-bootstrap-secret"] || req.body?.bootstrap_secret || ""
+  ).trim();
+  const a = Buffer.from(providedSecret);
+  const b = Buffer.from(configuredSecret);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return res.status(403).json({ message: "Invalid bootstrap authorization." });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const lockRes = await client.query(
+      `SELECT setting_value FROM public.system_settings WHERE setting_key = 'primary_admin_bootstrapped' FOR UPDATE`
+    );
+    if (lockRes.rows[0]?.setting_value === "true") {
+      await client.query("ROLLBACK");
+      return res.status(403).json({
+        message: "Primary Admin bootstrap is already completed and locked.",
+      });
+    }
+
+    const existingRealAdmins = await client.query(
+      `SELECT user_id FROM public.users
+       WHERE LOWER(role) = 'admin' AND is_demo = false AND COALESCE(is_active, true) = true AND LOWER(email) <> 'admin@test.com'
+       LIMIT 1`
+    );
+    if (existingRealAdmins.rows.length > 0) {
+      await client.query(
+        `INSERT INTO public.system_settings (setting_key, setting_value)
+         VALUES ('primary_admin_bootstrapped', 'true')
+         ON CONFLICT (setting_key) DO UPDATE SET setting_value = 'true', updated_at = CURRENT_TIMESTAMP`
+      );
+      await client.query("COMMIT");
+      return res.status(409).json({
+        message: "An active non-demo Administrator already exists. Bootstrap locked.",
+      });
+    }
+
+    const { email, full_name, password, department_id } = req.body || {};
+    const normalizedEmail = String(email || "").trim().toLowerCase();
+    if (!EMAIL_REGEX.test(normalizedEmail)) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ message: "Valid primary Admin email is required." });
+    }
+
+    const deptResult = await resolveOptionalDepartmentId(department_id);
+    if (deptResult.error) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ message: deptResult.error });
+    }
+
+    const existingUser = await client.query(
+      `SELECT user_id, full_name, email, role, department_id FROM public.users WHERE LOWER(email) = $1`,
+      [normalizedEmail]
+    );
+
+    let adminUser;
+    if (existingUser.rows.length > 0) {
+      const target = existingUser.rows[0];
+      const updated = await client.query(
+        `UPDATE public.users
+         SET role = 'Admin',
+             is_active = true,
+             department_id = COALESCE($1, department_id)
+         WHERE user_id = $2
+         RETURNING user_id, full_name, email, role, department_id, is_demo, is_active`,
+        [deptResult.departmentId, target.user_id]
+      );
+      adminUser = updated.rows[0];
+      await client.query(
+        `INSERT INTO public.role_audit_logs
+          (target_user_id, changed_by, previous_role, new_role, previous_department_id, new_department_id)
+         VALUES ($1, $1, $2, 'Admin', $3, $4)`,
+        [target.user_id, target.role, target.department_id, adminUser.department_id]
+      );
+    } else {
+      if (!full_name?.trim() || !password || password.length < 8) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({
+          message: "Full name and password (minimum 8 characters) are required to create a new Admin.",
+        });
+      }
+      const passwordHash = await bcrypt.hash(password, 12);
+      const inserted = await client.query(
+        `INSERT INTO public.users
+          (full_name, email, password_hash, role, department_id, is_demo, is_active, created_at)
+         VALUES ($1, $2, $3, 'Admin', $4, false, true, CURRENT_TIMESTAMP)
+         RETURNING user_id, full_name, email, role, department_id, is_demo, is_active`,
+        [full_name.trim(), normalizedEmail, passwordHash, deptResult.departmentId]
+      );
+      adminUser = inserted.rows[0];
+      await client.query(
+        `INSERT INTO public.role_audit_logs
+          (target_user_id, changed_by, previous_role, new_role, previous_department_id, new_department_id)
+         VALUES ($1, $1, 'Bootstrap', 'Admin', NULL, $2)`,
+        [adminUser.user_id, deptResult.departmentId]
+      );
+    }
+
+    await client.query(
+      `INSERT INTO public.system_settings (setting_key, setting_value)
+       VALUES ('primary_admin_bootstrapped', 'true')
+       ON CONFLICT (setting_key) DO UPDATE SET setting_value = 'true', updated_at = CURRENT_TIMESTAMP`
+    );
+    await client.query("COMMIT");
+
+    await getPreferences(adminUser.user_id);
+    await notifyUsers({
+      recipientIds: [adminUser.user_id],
+      title: "Primary Admin Access Established",
+      message: "Your CampusSync account is configured as Primary Administrator. You can now manage users and roles in User Management.",
+      category: "System",
+      notificationType: "System",
+      actionUrl: "/?nav=users",
+      dedupKey: `primary-admin-bootstrap:${adminUser.user_id}`,
+      emailSubject: "CampusSync Primary Administrator Ready",
+      emailTriggerStatus: "Admin Established",
+      emailDetails: [
+        { label: "Account", value: adminUser.email },
+        { label: "Role", value: "Admin" },
+      ],
+    });
+
+    return res.json({
+      message: `Primary Admin established for ${adminUser.email}.`,
+      user: adminUser,
+    });
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    console.error("Admin bootstrap failed:", err.message);
+    return res.status(500).json({ message: "Admin bootstrap failed." });
+  } finally {
+    client.release();
+  }
+});
+
 app.get("/api/auth/me", requireAuth, (req, res) => {
   res.json({ user: req.user });
 });
@@ -295,7 +451,7 @@ app.get("/api/faculty", async (req, res) => {
         d.department_name
       FROM public.users u
       LEFT JOIN public.departments d ON u.department_id = d.department_id
-      WHERE u.role = 'Faculty'
+      WHERE u.role = 'Faculty' AND COALESCE(u.is_active, true) = true
       ORDER BY u.full_name
     `);
     res.json(result.rows);
@@ -316,7 +472,7 @@ app.get("/api/hods", requireAuth, async (req, res) => {
         d.department_name
       FROM public.users u
       LEFT JOIN public.departments d ON u.department_id = d.department_id
-      WHERE LOWER(u.role) = 'hod'
+      WHERE LOWER(u.role) = 'hod' AND COALESCE(u.is_active, true) = true
       ORDER BY u.full_name
     `);
     res.json(result.rows);
@@ -337,7 +493,7 @@ app.get("/api/maintenance-staff", requireAuth, async (req, res) => {
         d.department_name
       FROM public.users u
       LEFT JOIN public.departments d ON u.department_id = d.department_id
-      WHERE LOWER(u.role) = 'maintenance'
+      WHERE LOWER(u.role) = 'maintenance' AND COALESCE(u.is_active, true) = true
       ORDER BY u.full_name
     `);
     res.json(result.rows);
@@ -353,20 +509,40 @@ app.get(
   requireRole("Admin", "Coordinator", "HOD"),
   async (req, res) => {
     try {
-      const result = await pool.query(`
-        SELECT
-          u.user_id,
-          u.full_name,
-          u.email,
-          u.role,
-          u.department_id,
-          u.is_demo,
-          d.department_name,
-          u.created_at
-        FROM public.users u
-        LEFT JOIN public.departments d ON u.department_id = d.department_id
-        ORDER BY u.role, u.full_name
-      `);
+      const isDeptScopedHod = String(req.user.role) === "HOD" && req.user.department_id;
+      const result = isDeptScopedHod
+        ? await pool.query(
+            `SELECT
+              u.user_id,
+              u.full_name,
+              u.email,
+              u.role,
+              u.department_id,
+              u.is_demo,
+              COALESCE(u.is_active, true) AS is_active,
+              d.department_name,
+              u.created_at
+            FROM public.users u
+            LEFT JOIN public.departments d ON u.department_id = d.department_id
+            WHERE u.department_id = $1
+            ORDER BY u.role, u.full_name`,
+            [req.user.department_id]
+          )
+        : await pool.query(`
+            SELECT
+              u.user_id,
+              u.full_name,
+              u.email,
+              u.role,
+              u.department_id,
+              u.is_demo,
+              COALESCE(u.is_active, true) AS is_active,
+              d.department_name,
+              u.created_at
+            FROM public.users u
+            LEFT JOIN public.departments d ON u.department_id = d.department_id
+            ORDER BY u.role, u.full_name
+          `);
       res.json(result.rows);
     } catch (error) {
       console.error("Failed to fetch users:", error.message);
@@ -381,7 +557,7 @@ app.post(
   requireRole("Admin"),
   async (req, res) => {
     try {
-      const { full_name, email, password, role = "Faculty", department_id } = req.body || {};
+      const { full_name, email, password, confirm_password, role = "Faculty", department_id } = req.body || {};
 
       if (!full_name?.trim() || !email?.trim() || !password) {
         return res.status(400).json({
@@ -399,6 +575,11 @@ app.post(
       if (password.length < 8) {
         return res.status(400).json({
           message: "Password must be at least 8 characters.",
+        });
+      }
+      if (confirm_password !== undefined && password !== confirm_password) {
+        return res.status(400).json({
+          message: "Password and Confirm Password must match.",
         });
       }
 
@@ -426,12 +607,16 @@ app.post(
       const passwordHash = await bcrypt.hash(password, 12);
       const inserted = await pool.query(
         `INSERT INTO public.users
-          (full_name, email, password_hash, role, department_id, is_demo, created_at)
-         VALUES ($1, $2, $3, $4, $5, false, CURRENT_TIMESTAMP)
-         RETURNING user_id, full_name, email, role, department_id, is_demo, created_at`,
+          (full_name, email, password_hash, role, department_id, is_demo, is_active, created_at)
+         VALUES ($1, $2, $3, $4, $5, false, true, CURRENT_TIMESTAMP)
+         RETURNING user_id, full_name, email, role, department_id, is_demo, is_active, created_at`,
         [full_name.trim(), normalizedEmail, passwordHash, role, deptResult.departmentId]
       );
       const createdUser = inserted.rows[0];
+      const deptNameRes = deptResult.departmentId
+        ? await pool.query("SELECT department_name FROM public.departments WHERE department_id = $1", [deptResult.departmentId])
+        : { rows: [] };
+      createdUser.department_name = deptNameRes.rows[0]?.department_name || null;
 
       await pool.query(
         `INSERT INTO public.role_audit_logs
@@ -519,7 +704,7 @@ app.patch(
         `UPDATE public.users
          SET role = $1, department_id = $2
          WHERE user_id = $3
-         RETURNING user_id, full_name, email, role, department_id, is_demo, created_at`,
+         RETURNING user_id, full_name, email, role, department_id, is_demo, COALESCE(is_active, true) AS is_active, created_at`,
         [role, nextDepartmentId, targetUserId]
       );
       const updatedUser = updated.rows[0];
@@ -570,6 +755,123 @@ app.patch(
     } catch (error) {
       console.error("Failed to update user role:", error.message);
       return res.status(500).json({ message: "Failed to update user role." });
+    }
+  }
+);
+
+app.patch(
+  "/api/users/:id",
+  requireAuth,
+  requireRole("Admin"),
+  async (req, res) => {
+    try {
+      const targetUserId = Number(req.params.id);
+      if (!Number.isInteger(targetUserId) || targetUserId <= 0) {
+        return res.status(400).json({ message: "Invalid user ID." });
+      }
+
+      const existingRes = await pool.query(
+        `SELECT user_id, full_name, email, role, department_id, is_demo, COALESCE(is_active, true) AS is_active
+         FROM public.users WHERE user_id = $1`,
+        [targetUserId]
+      );
+      if (existingRes.rows.length === 0) {
+        return res.status(404).json({ message: "User not found." });
+      }
+      const target = existingRes.rows[0];
+
+      const { full_name, role, department_id, is_active } = req.body || {};
+      const nextName = full_name !== undefined ? String(full_name).trim() : target.full_name;
+      if (!nextName) {
+        return res.status(400).json({ message: "Full name cannot be empty." });
+      }
+
+      const nextRole = role !== undefined ? role : target.role;
+      if (!ALL_ROLES.includes(nextRole)) {
+        return res.status(400).json({
+          message: "Invalid role. Choose Faculty, Coordinator, HOD, Admin, or Maintenance.",
+        });
+      }
+
+      const nextActive = is_active !== undefined ? Boolean(is_active) : target.is_active;
+
+      if (target.user_id === req.user.user_id && (nextRole !== "Admin" || nextActive === false)) {
+        return res.status(400).json({
+          message: "Administrators cannot remove their own Admin role or deactivate their own account.",
+        });
+      }
+
+      if (target.role === "Admin" && target.is_active && (nextRole !== "Admin" || !nextActive)) {
+        const otherAdmins = await pool.query(
+          `SELECT COUNT(*)::int AS cnt FROM public.users
+           WHERE LOWER(role) = 'admin' AND COALESCE(is_active, true) = true AND is_demo = false AND user_id <> $1`,
+          [targetUserId]
+        );
+        if ((otherAdmins.rows[0]?.cnt || 0) === 0) {
+          return res.status(400).json({
+            message: "Cannot remove or deactivate the last active non-demo Administrator.",
+          });
+        }
+      }
+
+      let nextDepartmentId = target.department_id;
+      if (department_id !== undefined) {
+        const deptResult = await resolveOptionalDepartmentId(department_id);
+        if (deptResult.error) {
+          return res.status(400).json({ message: deptResult.error });
+        }
+        nextDepartmentId = deptResult.departmentId;
+      }
+
+      const updated = await pool.query(
+        `UPDATE public.users
+         SET full_name = $1, role = $2, department_id = $3, is_active = $4
+         WHERE user_id = $5
+         RETURNING user_id, full_name, email, role, department_id, is_demo, COALESCE(is_active, true) AS is_active, created_at`,
+        [nextName, nextRole, nextDepartmentId, nextActive, targetUserId]
+      );
+      const updatedUser = updated.rows[0];
+      const deptNameRes = nextDepartmentId
+        ? await pool.query("SELECT department_name FROM public.departments WHERE department_id = $1", [nextDepartmentId])
+        : { rows: [] };
+      updatedUser.department_name = deptNameRes.rows[0]?.department_name || null;
+
+      if (target.role !== nextRole || target.department_id !== nextDepartmentId) {
+        await pool.query(
+          `INSERT INTO public.role_audit_logs
+            (target_user_id, changed_by, previous_role, new_role, previous_department_id, new_department_id)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [targetUserId, req.user.user_id, target.role, nextRole, target.department_id, nextDepartmentId]
+        );
+      }
+
+      if (target.role !== nextRole) {
+        await notifyUsers({
+          recipientIds: [targetUserId],
+          title: `Your role was updated to ${nextRole}`,
+          message: `${req.user.full_name} updated your CampusSync role from ${target.role} to ${nextRole}.`,
+          category: "System",
+          notificationType: "System",
+          actionUrl: "/?nav=settings",
+          dedupKey: `role-change:${targetUserId}:${target.role}:${nextRole}:${Date.now()}`,
+          emailSubject: `CampusSync Role Updated to ${nextRole}`,
+          emailTriggerStatus: "Role Updated",
+          emailDetails: [
+            { label: "Previous Role", value: target.role },
+            { label: "New Role", value: nextRole },
+            { label: "Department", value: updatedUser.department_name || "Institution-wide" },
+            { label: "Updated By", value: req.user.full_name },
+          ],
+        });
+      }
+
+      return res.json({
+        message: `Updated account for ${updatedUser.full_name}.`,
+        user: updatedUser,
+      });
+    } catch (error) {
+      console.error("Failed to update user:", error.message);
+      return res.status(500).json({ message: "Failed to update user account." });
     }
   }
 );

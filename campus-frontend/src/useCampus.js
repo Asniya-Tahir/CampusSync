@@ -99,6 +99,7 @@ export function useCampus() {
   const [liveMeetings, setLiveMeetings] = useState([]);
   const [liveEvents, setLiveEvents] = useState([]);
   const [liveSetupTasks, setLiveSetupTasks] = useState([]);
+  const [liveMaintenanceRequests, setLiveMaintenanceRequests] = useState([]);
 
   // Notifications & preferences (persisted in PostgreSQL when authenticated)
   const [liveNotices, setLiveNotices] = useState([]);
@@ -115,6 +116,7 @@ export function useCampus() {
   );
   const [demoNotices, setDemoNotices] = useState([]);
   const [demoMeetings, setDemoMeetings] = useState([]);
+  const [demoMaintenanceRequests, setDemoMaintenanceRequests] = useState([]);
 
   const [nav, setNav] = useState(initialNavFromUrl);
   const [search, setSearch] = useState("");
@@ -125,6 +127,7 @@ export function useCampus() {
 
   const events = demo ? demoEvents : liveEvents;
   const tasks = demo ? demoTasks : liveSetupTasks;
+  const maintenanceRequests = demo ? demoMaintenanceRequests : liveMaintenanceRequests;
   const meetings = demo ? demoMeetings : liveMeetings;
   const notices = demo ? demoNotices : liveNotices;
   const unread = demo ? demoNotices.filter((n) => !n.is_read).length : liveUnread;
@@ -161,6 +164,12 @@ export function useCampus() {
     if (!hasLiveToken) return;
     const data = await request("/api/setup-requests");
     setLiveSetupTasks(asList(data).map(normalizeSetupTask));
+  }, [hasLiveToken]);
+
+  const loadMaintenanceRequests = useCallback(async () => {
+    if (!hasLiveToken) return;
+    const data = await request("/api/maintenance-requests");
+    setLiveMaintenanceRequests(asList(data));
   }, [hasLiveToken]);
 
   const loadNotifications = useCallback(async () => {
@@ -214,6 +223,7 @@ export function useCampus() {
         request("/api/notifications/email-logs"),
         request("/api/maintenance-staff"),
         request("/api/meetings"),
+        request("/api/maintenance-requests"),
       ];
       if (["Admin", "Coordinator", "HOD"].includes(role)) {
         authCalls.push(request("/api/users"));
@@ -237,7 +247,8 @@ export function useCampus() {
       if (results[7].status === "fulfilled") setEmailLogs(asList(results[7].value?.logs));
       if (results[8].status === "fulfilled") setMaintenanceStaff(asList(results[8].value));
       if (results[9].status === "fulfilled") setLiveMeetings(asList(results[9].value).map(normalizeMeeting));
-      if (results[10] && results[10].status === "fulfilled") setDirectoryUsers(asList(results[10].value));
+      if (results[10].status === "fulfilled") setLiveMaintenanceRequests(asList(results[10].value));
+      if (results[11] && results[11].status === "fulfilled") setDirectoryUsers(asList(results[11].value));
     }
   }, [hasLiveToken, role]);
 
@@ -284,13 +295,14 @@ export function useCampus() {
   );
 
   const signUp = useCallback(
-    async ({ fullName, email, password, departmentId }) => {
+    async ({ fullName, email, password, confirmPassword, departmentId }) => {
       const data = await request("/api/auth/register", {
         method: "POST",
         body: {
           full_name: fullName.trim(),
           email: email.trim(),
           password,
+          confirm_password: confirmPassword,
           department_id: departmentId ? Number(departmentId) : null,
         },
       });
@@ -311,6 +323,7 @@ export function useCampus() {
       setLiveEvents([]);
       setLiveMeetings([]);
       setLiveSetupTasks([]);
+      setLiveMaintenanceRequests([]);
       setLiveNotices([]);
       setLiveUnread(0);
       setDirectoryUsers([]);
@@ -678,6 +691,84 @@ export function useCampus() {
     [refreshDirectory, toast]
   );
 
+  const updateUser = useCallback(
+    async (userId, payload) => {
+      const data = await request(`/api/users/${userId}`, {
+        method: "PATCH",
+        body: payload,
+      });
+      await refreshDirectory();
+      toast(data.message || "User account updated.");
+      return data.user;
+    },
+    [refreshDirectory, toast]
+  );
+
+  const createMaintenanceRequest = useCallback(
+    async (payload) => {
+      if (demo) {
+        const venue = venues.find((v) => Number(v.venue_id) === Number(payload.venue_id));
+        setDemoMaintenanceRequests((prev) => [
+          {
+            request_id: uid(),
+            venue_id: Number(payload.venue_id),
+            venue_name: venue?.venue_name || "Campus Venue",
+            venue_location: venue?.location || "",
+            venue_type: venue?.venue_type || "",
+            title: payload.title,
+            issue_category: payload.issue_category || "General Maintenance",
+            priority: payload.priority || "Normal",
+            description: payload.description,
+            status: "Pending",
+            requester_name: user.full_name,
+            history: [{ at: new Date().toISOString(), by: user.full_name, role: user.role, action: "Pending", note: payload.description }],
+          },
+          ...prev,
+        ]);
+        toast("Maintenance request added to local demo preview.");
+        return;
+      }
+      await request("/api/maintenance-requests", {
+        method: "POST",
+        body: payload,
+      });
+      await Promise.all([loadMaintenanceRequests(), loadNotifications()]);
+      toast("Maintenance request submitted and Maintenance team notified.");
+    },
+    [demo, venues, user, loadMaintenanceRequests, loadNotifications, toast]
+  );
+
+  const updateMaintenanceRequest = useCallback(
+    async (requestId, payload) => {
+      if (demo) {
+        setDemoMaintenanceRequests((prev) =>
+          prev.map((r) =>
+            r.request_id === requestId
+              ? {
+                  ...r,
+                  status: payload.status,
+                  staff_remarks: payload.staff_remarks || r.staff_remarks,
+                  history: [
+                    ...(r.history || []),
+                    { at: new Date().toISOString(), by: user.full_name, role: user.role, action: payload.status, note: payload.staff_remarks || "" },
+                  ],
+                }
+              : r
+          )
+        );
+        toast(`Maintenance request marked ${payload.status} (demo).`);
+        return;
+      }
+      await request(`/api/maintenance-requests/${requestId}`, {
+        method: "PATCH",
+        body: payload,
+      });
+      await Promise.all([loadMaintenanceRequests(), loadNotifications()]);
+      toast(`Maintenance request marked ${payload.status}.`);
+    },
+    [demo, user, loadMaintenanceRequests, loadNotifications, toast]
+  );
+
   const ask = useCallback((config) => setDialog(config), []);
 
   const peopleList = directoryUsers.length > 0 ? directoryUsers : faculty;
@@ -696,6 +787,7 @@ export function useCampus() {
     meetings,
     events,
     tasks,
+    maintenanceRequests,
     userDepartment,
     notices,
     unread,
@@ -739,5 +831,8 @@ export function useCampus() {
     updateMeeting,
     updateUserRole,
     provisionUser,
+    updateUser,
+    createMaintenanceRequest,
+    updateMaintenanceRequest,
   };
 }

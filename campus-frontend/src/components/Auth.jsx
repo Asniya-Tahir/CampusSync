@@ -19,8 +19,8 @@ export default function Auth({ app }) {
     fullName: "",
     email: "",
     password: "",
+    confirmPassword: "",
     departmentId: "",
-    remember: true,
   });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
@@ -46,11 +46,12 @@ export default function Auth({ app }) {
     if (mode === "register") {
       if (!form.fullName.trim()) return setError("Enter your full name.");
       if (form.password.length < 8) return setError("Use a password with at least 8 characters.");
+      if (form.password !== form.confirmPassword) return setError("Password and Confirm Password must match.");
     }
 
     setBusy(true);
     try {
-      if (mode === "login") await app.signIn(form);
+      if (mode === "login") await app.signIn({ ...form, remember: true });
       else await app.signUp(form);
     } catch (err) {
       setError(err.message || "Something went wrong. Try again.");
@@ -180,7 +181,18 @@ export default function Auth({ app }) {
             {mode === "register" && (
               <>
                 <label className="field">
-                  <span>Department</span>
+                  <span>Confirm Password</span>
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    value={form.confirmPassword}
+                    onChange={set("confirmPassword")}
+                    placeholder="Re-enter your password"
+                    autoComplete="new-password"
+                    required
+                  />
+                </label>
+                <label className="field">
+                  <span>Department (optional)</span>
                   <select value={form.departmentId} onChange={set("departmentId")}>
                     <option value="">Not listed</option>
                     {app.departments.map((d) => (
@@ -191,16 +203,9 @@ export default function Auth({ app }) {
                   </select>
                 </label>
                 <p className="hint">
-                  New public accounts start as Faculty. An Admin can assign Coordinator, HOD, Maintenance, or Admin roles later.
+                  All public registrations start with the Faculty role. An Admin can assign Coordinator, HOD, Maintenance, or Admin roles after registration.
                 </p>
               </>
-            )}
-
-            {mode === "login" && (
-              <label className="check">
-                <input type="checkbox" checked={form.remember} onChange={set("remember")} />
-                <span>Keep me signed in on this device</span>
-              </label>
             )}
 
             {error && (
@@ -210,7 +215,7 @@ export default function Auth({ app }) {
             )}
 
             <button type="submit" className="btn primary block" disabled={busy}>
-              {busy ? "Please wait…" : mode === "login" ? "Sign in to workspace" : "Create account"}
+              {busy ? "Please wait…" : mode === "login" ? "Login" : "Create Account"}
             </button>
           </form>
 

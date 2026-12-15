@@ -10,6 +10,7 @@ export function normalizeRole(value = "") {
 const overview = { id: "overview", label: "Dashboard", icon: "grid" };
 const meetings = { id: "meetings", label: "Meetings", icon: "users" };
 const venues = { id: "venues", label: "Venues", icon: "building" };
+const maintenance = { id: "maintenance", label: "Maintenance Requests", icon: "wrench" };
 const timetables = { id: "timetables", label: "Timetables", icon: "table" };
 const notifications = { id: "notifications", label: "Notifications", icon: "bell" };
 const settings = { id: "settings", label: "Settings", icon: "sliders" };
@@ -28,6 +29,7 @@ export const ROLE_META = {
       { id: "events", label: "My Events", icon: "calendar" },
       meetings,
       venues,
+      maintenance,
       timetables,
       notifications,
       settings,
@@ -87,7 +89,7 @@ export const ROLE_META = {
       meetings,
       venues,
       timetables,
-      { id: "users", label: "People Directory", icon: "shield" },
+      { id: "users", label: "User Management", icon: "shield" },
       notifications,
       settings,
     ],
@@ -96,13 +98,14 @@ export const ROLE_META = {
     label: "Maintenance",
     short: "MNT",
     tone: "cyan",
-    tagline: "Track venue readiness, equipment setup checklists & urgent upcoming events.",
-    summary: "Prepare venues and equipment before approved events.",
+    tagline: "Manage venue maintenance requests, equipment setup checklists & venue readiness.",
+    summary: "Process venue maintenance requests and prepare event setups.",
     canCreateEvent: false,
     canCreateMeeting: false,
     nav: [
       overview,
-      { id: "tasks", label: "Setup Checklists", icon: "wrench" },
+      maintenance,
+      { id: "tasks", label: "Setup Checklists", icon: "clipboard" },
       venues,
       timetables,
       notifications,

@@ -9,7 +9,7 @@ async function loadUserFromToken(req) {
 
   const decoded = jwt.verify(token, process.env.JWT_SECRET);
   const result = await pool.query(
-    `SELECT u.user_id, u.full_name, u.email, u.role, u.department_id, u.is_demo, d.department_name
+    `SELECT u.user_id, u.full_name, u.email, u.role, u.department_id, u.is_demo, COALESCE(u.is_active, true) AS is_active, d.department_name
      FROM public.users u
      LEFT JOIN public.departments d ON u.department_id = d.department_id
      WHERE u.user_id = $1`,
@@ -23,6 +23,11 @@ async function requireAuth(req, res, next) {
     const user = await loadUserFromToken(req);
     if (!user) {
       return res.status(401).json({ message: "Authentication required. Please sign in again." });
+    }
+    if (user.is_active === false) {
+      return res.status(403).json({
+        message: "This account has been deactivated. Contact an administrator.",
+      });
     }
     if (
       user.is_demo &&

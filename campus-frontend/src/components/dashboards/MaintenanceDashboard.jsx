@@ -14,6 +14,10 @@ export default function MaintenanceDashboard({ app }) {
   const total = app.tasks.length;
   const pct = total ? Math.round((done.length / total) * 100) : 100;
 
+  const maint = app.maintenanceRequests || [];
+  const pendingMaint = maint.filter((r) => r.status === "Pending");
+  const activeMaint = maint.filter((r) => r.status === "Accepted" || r.status === "In Progress");
+
   const urgentEvents = new Set(
     open.filter((t) => t.date >= today && t.date <= soon).map((t) => t.eventId)
   );
@@ -56,8 +60,11 @@ export default function MaintenanceDashboard({ app }) {
           <button type="button" className="btn ghost-light" onClick={() => app.setNav("venues")}>
             <Icon name="building" size={16} /> Inspect Venues
           </button>
-          <button type="button" className="btn light-solid" onClick={() => app.setNav("tasks")}>
-            <Icon name="wrench" size={16} /> All Checklists ({open.length})
+          <button type="button" className="btn ghost-light" onClick={() => app.setNav("tasks")}>
+            <Icon name="clipboard" size={16} /> Setup Checklists ({open.length})
+          </button>
+          <button type="button" className="btn light-solid" onClick={() => app.setNav("maintenance")}>
+            <Icon name="wrench" size={16} /> Maintenance Requests ({pendingMaint.length})
           </button>
         </div>
       </div>
@@ -72,16 +79,16 @@ export default function MaintenanceDashboard({ app }) {
       />
 
       <div className="stats">
-        <Stat label="Open Tasks" value={open.length} note="Pending completion" tone="amber" icon="wrench" />
+        <Stat label="Pending Maintenance" value={pendingMaint.length} note={`${activeMaint.length} accepted / active`} tone="amber" icon="wrench" />
         <Stat
-          label="Urgent (< 72 hrs)"
-          value={urgentEvents.size}
-          note="Events starting soon"
-          tone={urgentEvents.size ? "red" : "green"}
+          label="Open Setup Tasks"
+          value={open.length}
+          note={`${urgentEvents.size} urgent (< 72 hrs)`}
+          tone={urgentEvents.size ? "red" : "cyan"}
           icon="alert"
         />
-        <Stat label="Events to Prepare" value={openEventIds.size} note="Approved venues" tone="cyan" icon="building" />
-        <Stat label="Readiness Rate" value={`${pct}%`} note={`${done.length} of ${total} tasks done`} tone="green" icon="checkCircle" />
+        <Stat label="Events to Prepare" value={openEventIds.size} note="Approved venues" tone="blue" icon="building" />
+        <Stat label="Setup Readiness" value={`${pct}%`} note={`${done.length} of ${total} tasks done`} tone="green" icon="checkCircle" />
       </div>
 
       {total > 0 && (
@@ -103,6 +110,55 @@ export default function MaintenanceDashboard({ app }) {
 
       <div className="split">
         <div className="stack">
+          <Panel
+            title="Recent Venue Maintenance Requests"
+            note="Accept, reject, or update reported facility & equipment issues."
+            action={
+              <button type="button" className="btn small" onClick={() => app.setNav("maintenance")}>
+                Open all ({maint.length})
+              </button>
+            }
+          >
+            {maint.length ? (
+              <div className="list flush">
+                {maint.slice(0, 3).map((r) => (
+                  <article className="row" key={r.request_id}>
+                    <div className="row-main">
+                      <div className="row-head">
+                        <strong>{r.title}</strong>
+                        <span className="pill amber">{r.status}</span>
+                        <span className="pill grey">{r.priority}</span>
+                      </div>
+                      <p className="row-sub">
+                        <span>{r.venue_name}</span>
+                        <span>· {r.issue_category}</span>
+                        <span>· By {r.requester_name}</span>
+                      </p>
+                    </div>
+                    <div className="row-actions">
+                      {r.status === "Pending" && (
+                        <button
+                          type="button"
+                          className="btn small primary"
+                          onClick={() => app.updateMaintenanceRequest(r.request_id, { status: "Accepted" })}
+                        >
+                          Accept
+                        </button>
+                      )}
+                      <button type="button" className="btn small" onClick={() => app.setNav("maintenance")}>
+                        Manage
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <Empty title="No venue maintenance requests" icon="wrench">
+                Faculty-submitted venue repair requests will appear here.
+              </Empty>
+            )}
+          </Panel>
+
           <Panel
             title="Priority Setup Queue"
             note="Tick off equipment and layout items as each venue is prepared."

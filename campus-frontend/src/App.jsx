@@ -8,11 +8,13 @@ import {
   ReassignHodModal,
   RescheduleEventModal,
 } from "./components/Forms";
+import MaintenancePage from "./components/MaintenancePage";
 import NotificationsPage from "./components/NotificationsPage";
-import { EventsPage, MeetingsPage, PeoplePage, TasksPage, VenuesPage } from "./components/Pages";
+import { EventsPage, MeetingsPage, TasksPage, VenuesPage } from "./components/Pages";
 import SettingsPage from "./components/SettingsPage";
 import Shell from "./components/Shell";
 import TimetablesPage from "./components/TimetablesPage";
+import UserManagementPage from "./components/UserManagementPage";
 import { ConfirmDialog, Toast } from "./components/ui";
 import { ROLE_META } from "./lib/roles";
 import { useCampus } from "./useCampus";
@@ -35,10 +37,12 @@ function Page({ app }) {
       return <MeetingsPage app={app} />;
     case "venues":
       return <VenuesPage app={app} />;
+    case "maintenance":
+      return <MaintenancePage app={app} />;
     case "timetables":
       return <TimetablesPage app={app} />;
     case "users":
-      return <PeoplePage app={app} />;
+      return <UserManagementPage app={app} />;
     case "tasks":
       return <TasksPage app={app} />;
     case "notifications":

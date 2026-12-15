@@ -33,6 +33,9 @@ export default function FacultyDashboard({ app }) {
           <p>{ROLE_META.Faculty.tagline}</p>
         </div>
         <div className="hero-actions">
+          <button type="button" className="btn ghost-light" onClick={() => app.setNav("maintenance")}>
+            <Icon name="wrench" size={16} /> Maintenance Request
+          </button>
           <button type="button" className="btn ghost-light" onClick={() => app.setNav("venues")}>
             <Icon name="building" size={16} /> Browse Venues
           </button>

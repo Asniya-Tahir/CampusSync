@@ -113,7 +113,13 @@ async function pickMaintenanceAssignee(client, departmentId) {
 
 router.get("/events", requireAuth, async (req, res) => {
   try {
-    const events = await fetchEventsWithDetails();
+    const isDeptScopedHod = String(req.user.role) === "HOD" && req.user.department_id;
+    const events = isDeptScopedHod
+      ? await fetchEventsWithDetails(
+          "WHERE (e.department_id = $1 OR e.requested_hod_id = $2)",
+          [req.user.department_id, req.user.user_id]
+        )
+      : await fetchEventsWithDetails();
     res.json(events);
   } catch (err) {
     console.error("Failed to fetch events:", err.message);
@@ -675,6 +681,17 @@ router.patch(
       if (userRole === "HOD" && ev.requested_hod_id && Number(ev.requested_hod_id) !== Number(req.user.user_id)) {
         return res.status(403).json({
           message: "This event is assigned to a different HOD.",
+        });
+      }
+      if (
+        userRole === "HOD" &&
+        ev.department_id &&
+        req.user.department_id &&
+        Number(ev.department_id) !== Number(req.user.department_id) &&
+        Number(ev.requested_hod_id) !== Number(req.user.user_id)
+      ) {
+        return res.status(403).json({
+          message: "HOD access is restricted to events within your department.",
         });
       }
 
