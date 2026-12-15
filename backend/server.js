@@ -22,6 +22,7 @@ const meetingRoutes = require("./routes/meetings");
 const setupRoutes = require("./routes/setup");
 
 const app = express();
+app.set("trust proxy", 1);
 
 const corsOrigins = process.env.CORS_ORIGIN
   ? process.env.CORS_ORIGIN.split(",").map((o) => o.trim()).filter(Boolean)
