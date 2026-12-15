@@ -32,10 +32,16 @@ async function runMigration() {
         to_regclass('public.maintenance_requests') IS NOT NULL AS has_maint,
         to_regclass('public.system_settings') IS NOT NULL AS has_settings,
         to_regclass('public.notification_rules') IS NOT NULL AS has_rules,
+        to_regclass('public.password_reset_otps') IS NOT NULL AS has_reset_otps,
+        to_regclass('public.otp_rate_limits') IS NOT NULL AS has_otp_limits,
         EXISTS (
           SELECT 1 FROM information_schema.columns
           WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'is_active'
         ) AS has_user_active,
+        EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'token_version'
+        ) AS has_token_version,
         EXISTS (
           SELECT 1 FROM information_schema.columns
           WHERE table_schema = 'public' AND table_name = 'approval_history'
@@ -43,7 +49,16 @@ async function runMigration() {
         ) AS has_wide_history
     `);
     const sc = schemaCheck.rows[0];
-    if (sc?.has_maint && sc?.has_settings && sc?.has_rules && sc?.has_user_active && sc?.has_wide_history) {
+    if (
+      sc?.has_maint &&
+      sc?.has_settings &&
+      sc?.has_rules &&
+      sc?.has_reset_otps &&
+      sc?.has_otp_limits &&
+      sc?.has_user_active &&
+      sc?.has_token_version &&
+      sc?.has_wide_history
+    ) {
       return;
     }
 
@@ -213,11 +228,44 @@ async function runMigration() {
         ALTER COLUMN decision TYPE VARCHAR(60)
     `);
 
-    // 2. Extend users table for demo isolation, activation status, role audit trail & system locks
+    // 2. Extend users table for demo isolation, activation status, token versioning, role audit trail & system locks
     await client.query(`
       ALTER TABLE public.users
         ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT false,
-        ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT true
+        ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT true,
+        ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 1,
+        ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMP
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.password_reset_otps (
+        otp_id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES public.users(user_id) ON DELETE CASCADE,
+        email VARCHAR(255) NOT NULL,
+        otp_hash VARCHAR(255) NOT NULL,
+        otp_salt VARCHAR(64) NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        max_attempts INTEGER NOT NULL DEFAULT 5,
+        expires_at TIMESTAMP NOT NULL,
+        resend_available_at TIMESTAMP NOT NULL,
+        used_at TIMESTAMP,
+        reset_token_hash VARCHAR(255),
+        reset_token_expires_at TIMESTAMP,
+        reset_used_at TIMESTAMP,
+        request_ip VARCHAR(100),
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.otp_rate_limits (
+        limit_id SERIAL PRIMARY KEY,
+        bucket_key VARCHAR(255) NOT NULL,
+        action_type VARCHAR(40) NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS idx_otp_rate_limits_lookup
+      ON public.otp_rate_limits (bucket_key, action_type, created_at DESC)
     `);
 
     await client.query(`

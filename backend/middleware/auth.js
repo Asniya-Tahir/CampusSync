@@ -9,13 +9,25 @@ async function loadUserFromToken(req) {
 
   const decoded = jwt.verify(token, process.env.JWT_SECRET);
   const result = await pool.query(
-    `SELECT u.user_id, u.full_name, u.email, u.role, u.department_id, u.is_demo, COALESCE(u.is_active, true) AS is_active, d.department_name
+    `SELECT u.user_id, u.full_name, u.email, u.role, u.department_id, u.is_demo,
+            COALESCE(u.is_active, true) AS is_active,
+            COALESCE(u.token_version, 1) AS token_version,
+            d.department_name
      FROM public.users u
      LEFT JOIN public.departments d ON u.department_id = d.department_id
      WHERE u.user_id = $1`,
     [decoded.userId]
   );
-  return result.rows[0] || null;
+  const user = result.rows[0] || null;
+  if (!user) return null;
+  // Invalidate prior sessions whenever password reset increments token_version
+  if (
+    (decoded.tokenVersion !== undefined && Number(decoded.tokenVersion) !== Number(user.token_version)) ||
+    (decoded.tokenVersion === undefined && Number(user.token_version) > 1)
+  ) {
+    return null;
+  }
+  return user;
 }
 
 async function requireAuth(req, res, next) {

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ROLE_META } from "../lib/roles";
+import ForgotPassword from "./ForgotPassword";
 import { Icon, Logo } from "./ui";
 
 const ROLE_ROWS = ["Faculty", "Coordinator", "HOD", "Admin", "Maintenance"];
@@ -107,117 +108,141 @@ export default function Auth({ app }) {
             <span>CampusSync</span>
           </div>
 
-          <div className="auth-tabs" role="tablist" aria-label="Authentication mode">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "login"}
-              className={mode === "login" ? "active" : ""}
-              onClick={() => switchMode("login")}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "register"}
-              className={mode === "register" ? "active" : ""}
-              onClick={() => switchMode("register")}
-            >
-              Create Account
-            </button>
-          </div>
-
-          <h2>{mode === "login" ? "Sign in with your email" : "Register your account"}</h2>
-          <p className="auth-sub">
-            {mode === "login"
-              ? "Use your registered email to access live events, meetings, and notifications."
-              : "Use your real email address to receive workflow and event notifications."}
-          </p>
-
-          <form onSubmit={submit} noValidate={false}>
-            {mode === "register" && (
-              <label className="field">
-                <span>Full name</span>
-                <input
-                  value={form.fullName}
-                  onChange={set("fullName")}
-                  placeholder="Enter your full name"
-                  autoComplete="name"
-                  required
-                />
-              </label>
-            )}
-
-            <label className="field">
-              <span>Email address</span>
-              <input
-                type="email"
-                value={form.email}
-                onChange={set("email")}
-                placeholder="name@college.edu"
-                autoComplete="email"
-                required
-              />
-            </label>
-
-            <label className="field">
-              <span>Password</span>
-              <span className="password-wrap">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  value={form.password}
-                  onChange={set("password")}
-                  placeholder={mode === "register" ? "Minimum 8 characters" : "Enter your password"}
-                  autoComplete={mode === "login" ? "current-password" : "new-password"}
-                  required
-                />
-                <button type="button" className="link-btn" onClick={() => setShowPassword(!showPassword)}>
-                  {showPassword ? "Hide" : "Show"}
+          {mode === "forgot" ? (
+            <ForgotPassword
+              initialEmail={form.email}
+              onBack={(returnedEmail) => {
+                if (returnedEmail) setForm((f) => ({ ...f, email: returnedEmail, password: "" }));
+                switchMode("login");
+              }}
+            />
+          ) : (
+            <>
+              <div className="auth-tabs" role="tablist" aria-label="Authentication mode">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === "login"}
+                  className={mode === "login" ? "active" : ""}
+                  onClick={() => switchMode("login")}
+                >
+                  Sign In
                 </button>
-              </span>
-            </label>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === "register"}
+                  className={mode === "register" ? "active" : ""}
+                  onClick={() => switchMode("register")}
+                >
+                  Create Account
+                </button>
+              </div>
 
-            {mode === "register" && (
-              <>
+              <h2>{mode === "login" ? "Sign in with your email" : "Register your account"}</h2>
+              <p className="auth-sub">
+                {mode === "login"
+                  ? "Use your registered email to access live events, meetings, and notifications."
+                  : "Use your real email address to receive workflow and event notifications."}
+              </p>
+
+              <form onSubmit={submit} noValidate={false}>
+                {mode === "register" && (
+                  <label className="field">
+                    <span>Full name</span>
+                    <input
+                      value={form.fullName}
+                      onChange={set("fullName")}
+                      placeholder="Enter your full name"
+                      autoComplete="name"
+                      required
+                    />
+                  </label>
+                )}
+
                 <label className="field">
-                  <span>Confirm Password</span>
+                  <span>Email address</span>
                   <input
-                    type={showPassword ? "text" : "password"}
-                    value={form.confirmPassword}
-                    onChange={set("confirmPassword")}
-                    placeholder="Re-enter your password"
-                    autoComplete="new-password"
+                    type="email"
+                    value={form.email}
+                    onChange={set("email")}
+                    placeholder="name@college.edu"
+                    autoComplete="email"
                     required
                   />
                 </label>
+
                 <label className="field">
-                  <span>Department (optional)</span>
-                  <select value={form.departmentId} onChange={set("departmentId")}>
-                    <option value="">Not listed</option>
-                    {app.departments.map((d) => (
-                      <option key={d.department_id} value={d.department_id}>
-                        {d.department_name}
-                      </option>
-                    ))}
-                  </select>
+                  <span>Password</span>
+                  <span className="password-wrap">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      value={form.password}
+                      onChange={set("password")}
+                      placeholder={mode === "register" ? "Minimum 8 characters" : "Enter your password"}
+                      autoComplete={mode === "login" ? "current-password" : "new-password"}
+                      required
+                    />
+                    <button type="button" className="link-btn" onClick={() => setShowPassword(!showPassword)}>
+                      {showPassword ? "Hide" : "Show"}
+                    </button>
+                  </span>
                 </label>
-                <p className="hint">
-                  All public registrations start with the Faculty role. An Admin can assign Coordinator, HOD, Maintenance, or Admin roles after registration.
-                </p>
-              </>
-            )}
 
-            {error && (
-              <div className="form-error" role="alert">
-                {error}
-              </div>
-            )}
+                {mode === "login" && (
+                  <div style={{ display: "flex", justifyContent: "flex-end", marginTop: -8, marginBottom: 14 }}>
+                    <button
+                      type="button"
+                      className="link-btn"
+                      onClick={() => switchMode("forgot")}
+                    >
+                      Forgot Password?
+                    </button>
+                  </div>
+                )}
 
-            <button type="submit" className="btn primary block" disabled={busy}>
-              {busy ? "Please wait…" : mode === "login" ? "Login" : "Create Account"}
-            </button>
-          </form>
+                {mode === "register" && (
+                  <>
+                    <label className="field">
+                      <span>Confirm Password</span>
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        value={form.confirmPassword}
+                        onChange={set("confirmPassword")}
+                        placeholder="Re-enter your password"
+                        autoComplete="new-password"
+                        required
+                      />
+                    </label>
+                    <label className="field">
+                      <span>Department (optional)</span>
+                      <select value={form.departmentId} onChange={set("departmentId")}>
+                        <option value="">Not listed</option>
+                        {app.departments.map((d) => (
+                          <option key={d.department_id} value={d.department_id}>
+                            {d.department_name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <p className="hint">
+                      All public registrations start with the Faculty role. An Admin can assign Coordinator, HOD, Maintenance, or Admin roles after registration.
+                    </p>
+                  </>
+                )}
+
+                {error && (
+                  <div className="form-error" role="alert">
+                    {error}
+                  </div>
+                )}
+
+                <button type="submit" className="btn primary block" disabled={busy}>
+                  {busy ? "Please wait…" : mode === "login" ? "Login" : "Create Account"}
+                </button>
+              </form>
+            </>
+          )}
 
           {DEMO_ENABLED && app.api === "offline" && (
             <div className="demo-box offline-highlight">

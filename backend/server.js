@@ -21,6 +21,7 @@ const notificationRoutes = require("./routes/notifications");
 const eventRoutes = require("./routes/events");
 const meetingRoutes = require("./routes/meetings");
 const setupRoutes = require("./routes/setup");
+const passwordResetRoutes = require("./routes/passwordReset");
 
 const app = express();
 app.set("trust proxy", 1);
@@ -191,10 +192,10 @@ app.post("/api/auth/register", async (req, res) => {
       `INSERT INTO public.users
         (full_name, email, password_hash, role, department_id, is_demo, is_active, created_at)
        VALUES ($1, $2, $3, $4, $5, false, true, CURRENT_TIMESTAMP)
-       RETURNING user_id, full_name, email, role, department_id, is_demo, is_active`,
+       RETURNING user_id, full_name, email, role, department_id, is_demo, is_active, COALESCE(token_version, 1) AS token_version`,
       [full_name.trim(), normalizedEmail, passwordHash, assignedRole, departmentId]
     );
-    const user = result.rows[0];
+    const { token_version, ...user } = result.rows[0];
 
     await getPreferences(user.user_id);
     await notifyUsers({
@@ -215,7 +216,7 @@ app.post("/api/auth/register", async (req, res) => {
     });
 
     const token = jwt.sign(
-      { userId: user.user_id, role: user.role },
+      { userId: user.user_id, role: user.role, tokenVersion: Number(token_version || 1) },
       process.env.JWT_SECRET,
       { expiresIn: "7d" }
     );
@@ -248,7 +249,10 @@ app.post("/api/auth/login", async (req, res) => {
     }
 
     const result = await pool.query(
-      `SELECT u.user_id, u.full_name, u.email, u.password_hash, u.role, u.department_id, u.is_demo, COALESCE(u.is_active, true) AS is_active, d.department_name
+      `SELECT u.user_id, u.full_name, u.email, u.password_hash, u.role, u.department_id, u.is_demo,
+              COALESCE(u.is_active, true) AS is_active,
+              COALESCE(u.token_version, 1) AS token_version,
+              d.department_name
        FROM public.users u
        LEFT JOIN public.departments d ON u.department_id = d.department_id
        WHERE LOWER(u.email) = $1`,
@@ -273,11 +277,11 @@ app.post("/api/auth/login", async (req, res) => {
     }
 
     const token = jwt.sign(
-      { userId: dbUser.user_id, role: dbUser.role },
+      { userId: dbUser.user_id, role: dbUser.role, tokenVersion: Number(dbUser.token_version || 1) },
       process.env.JWT_SECRET,
       { expiresIn: "7d" }
     );
-    const { password_hash, ...user } = dbUser;
+    const { password_hash, token_version, ...user } = dbUser;
 
     return res.json({
       message: "Login successful.",
@@ -880,6 +884,7 @@ app.use("/api", notificationRoutes);
 app.use("/api", eventRoutes);
 app.use("/api", meetingRoutes);
 app.use("/api", setupRoutes);
+app.use("/api", passwordResetRoutes);
 
 if (require.main === module) {
   const PORT = process.env.PORT || 5000;
