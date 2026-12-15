@@ -1242,3 +1242,211 @@ tbody tr:last-child td { border-bottom: 0; }
   .switcher-label { display: none; }
   .toast { left: 16px; right: 16px; bottom: 16px; }
 }
+
+/* ---------- Class Timetables ---------- */
+
+.tt-toolbar { margin-bottom: 12px; }
+.tt-picker { margin-bottom: 18px; }
+.tt-stack { display: grid; gap: 18px; }
+
+.tt-banner { padding: 20px 22px; display: grid; gap: 14px; }
+.tt-banner-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.tt-dept-kicker {
+  display: inline-block;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--caramel);
+  margin-bottom: 4px;
+}
+.tt-banner h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.tt-banner p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.tt-meta-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.tt-legend-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.tt-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--ink-2); }
+.tt-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.tt-swatch { width: 12px; height: 12px; border-radius: 4px; border: 1px solid var(--line-strong); display: inline-block; }
+
+.tt-day-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.tt-grid-desktop { overflow-x: auto; }
+.tt-table { width: 100%; border-collapse: collapse; min-width: 980px; }
+.tt-table th,
+.tt-table td {
+  border: 1px solid var(--line);
+  padding: 8px 6px;
+  text-align: center;
+  vertical-align: middle;
+}
+.tt-table thead th {
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tt-table thead th.tt-break-head {
+  background: var(--surface-3);
+  color: var(--muted);
+  font-size: 11px;
+}
+.tt-day-col {
+  width: 106px;
+  min-width: 100px;
+  background: var(--surface-2);
+  font-weight: 700;
+  font-size: 13px;
+  text-align: left !important;
+  padding-left: 12px !important;
+}
+.tt-day-btn {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+.tt-day-btn:hover { color: var(--link); text-decoration: underline; }
+
+.tt-cell-inner { display: grid; gap: 3px; justify-items: center; }
+.tt-cell-title { font-size: 12.5px; font-weight: 700; color: var(--ink); line-height: 1.25; }
+.tt-cell-sub { font-size: 11px; color: var(--muted); line-height: 1.2; max-width: 190px; }
+.tt-cell-note { font-size: 10.5px; color: var(--muted); font-style: italic; }
+.tt-break-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.tt-kind-class { background: var(--surface); }
+.tt-kind-lab { background: var(--blue-bg); }
+.tt-kind-activity { background: var(--amber-bg); }
+.tt-kind-break { background: var(--grey-bg); }
+
+.tt-room-hit {
+  outline: 2px solid var(--caramel);
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 1px rgba(222, 158, 72, 0.35);
+}
+
+.tt-room-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--brand-tint);
+  color: var(--brand);
+  font-size: 11px;
+  font-weight: 600;
+}
+.tt-code-chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.tt-mobile-view { display: none; padding: 16px; }
+.tt-mobile-day-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+
+.tt-single-day-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.tt-single-day-head h3 { margin: 0; font-size: 17px; }
+.tt-single-day-head small { color: var(--muted); font-size: 13px; }
+.tt-day-nav { display: flex; gap: 8px; }
+
+.tt-day-list { display: grid; gap: 10px; padding: 16px 20px 20px; }
+.tt-day-item {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  align-items: center;
+}
+.tt-day-time { display: grid; gap: 4px; }
+.tt-day-time strong { font-size: 13px; color: var(--ink); }
+.tt-kind-badge {
+  display: inline-block;
+  width: fit-content;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+}
+.tt-day-body { display: grid; gap: 4px; }
+.tt-day-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tt-day-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+.tt-meta-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 11.5px;
+}
+.tt-faculty-text { color: var(--ink-2); }
+
+.tt-courses-card { overflow: hidden; }
+.tt-courses-card .card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.tt-courses-card .card-head h3 { margin: 0; font-size: 16px; }
+.tt-courses-card .card-head span { font-size: 12.5px; color: var(--muted); }
+
+@media (max-width: 900px) {
+  .tt-grid-desktop { display: none; }
+  .tt-mobile-view { display: block; }
+  .tt-mobile-view .tt-day-list { padding: 0; }
+}
+@media (max-width: 620px) {
+  .tt-day-item { grid-template-columns: 1fr; gap: 8px; }
+}

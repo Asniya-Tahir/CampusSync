@@ -304,25 +304,31 @@ export function useCampus() {
     [startSession]
   );
 
-  const signOut = useCallback(() => {
-    clearSession();
-    setUser(null);
-    setLiveEvents([]);
-    setLiveMeetings([]);
-    setLiveSetupTasks([]);
-    setLiveNotices([]);
-    setLiveUnread(0);
-    setDirectoryUsers([]);
-    setPreferences(null);
-    setNav("overview");
-    setSearch("");
-    setModal(null);
-    setDialog(null);
-  }, []);
+  const signOut = useCallback(
+    ({ silent = false } = {}) => {
+      clearSession();
+      setUser(null);
+      setLiveEvents([]);
+      setLiveMeetings([]);
+      setLiveSetupTasks([]);
+      setLiveNotices([]);
+      setLiveUnread(0);
+      setDirectoryUsers([]);
+      setPreferences(null);
+      setNav("overview");
+      setSearch("");
+      setModal(null);
+      setDialog(null);
+      if (!silent) {
+        toast("You have been logged out successfully.");
+      }
+    },
+    [toast]
+  );
 
   useEffect(() => {
     const onExpired = () => {
-      signOut();
+      signOut({ silent: true });
       toast("Your session expired. Please sign in again.", "warn");
     };
     window.addEventListener("campussync:auth-expired", onExpired);

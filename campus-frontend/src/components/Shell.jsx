@@ -197,7 +197,21 @@ export default function Shell({ app, children }) {
               <strong>{app.user.full_name}</strong>
               <small>{app.user.email}</small>
             </span>
-            <button type="button" className="icon-btn" onClick={app.signOut} aria-label="Sign out" title="Sign out">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() =>
+                app.ask({
+                  title: "Confirm Logout",
+                  body: "Are you sure you want to log out of CampusSync?",
+                  confirmLabel: "Logout",
+                  danger: true,
+                  onConfirm: () => app.signOut(),
+                })
+              }
+              aria-label="Logout"
+              title="Logout"
+            >
               <Icon name="logout" />
             </button>
           </div>

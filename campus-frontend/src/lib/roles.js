@@ -10,6 +10,7 @@ export function normalizeRole(value = "") {
 const overview = { id: "overview", label: "Dashboard", icon: "grid" };
 const meetings = { id: "meetings", label: "Meetings", icon: "users" };
 const venues = { id: "venues", label: "Venues", icon: "building" };
+const timetables = { id: "timetables", label: "Timetables", icon: "table" };
 const notifications = { id: "notifications", label: "Notifications", icon: "bell" };
 const settings = { id: "settings", label: "Settings", icon: "sliders" };
 
@@ -27,6 +28,7 @@ export const ROLE_META = {
       { id: "events", label: "My Events", icon: "calendar" },
       meetings,
       venues,
+      timetables,
       notifications,
       settings,
     ],
@@ -46,6 +48,7 @@ export const ROLE_META = {
       { id: "events", label: "All Events", icon: "calendar" },
       meetings,
       venues,
+      timetables,
       notifications,
       settings,
     ],
@@ -65,6 +68,7 @@ export const ROLE_META = {
       { id: "events", label: "Dept. Events", icon: "calendar" },
       meetings,
       venues,
+      timetables,
       notifications,
       settings,
     ],
@@ -82,6 +86,7 @@ export const ROLE_META = {
       { id: "events", label: "All Events", icon: "calendar" },
       meetings,
       venues,
+      timetables,
       { id: "users", label: "People Directory", icon: "shield" },
       notifications,
       settings,
@@ -99,6 +104,7 @@ export const ROLE_META = {
       overview,
       { id: "tasks", label: "Setup Checklists", icon: "wrench" },
       venues,
+      timetables,
       notifications,
       settings,
     ],

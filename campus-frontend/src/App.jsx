@@ -12,6 +12,7 @@ import NotificationsPage from "./components/NotificationsPage";
 import { EventsPage, MeetingsPage, PeoplePage, TasksPage, VenuesPage } from "./components/Pages";
 import SettingsPage from "./components/SettingsPage";
 import Shell from "./components/Shell";
+import TimetablesPage from "./components/TimetablesPage";
 import { ConfirmDialog, Toast } from "./components/ui";
 import { ROLE_META } from "./lib/roles";
 import { useCampus } from "./useCampus";
@@ -34,6 +35,8 @@ function Page({ app }) {
       return <MeetingsPage app={app} />;
     case "venues":
       return <VenuesPage app={app} />;
+    case "timetables":
+      return <TimetablesPage app={app} />;
     case "users":
       return <PeoplePage app={app} />;
     case "tasks":

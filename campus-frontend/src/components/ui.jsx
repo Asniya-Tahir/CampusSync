@@ -36,6 +36,7 @@ const PATHS = {
   sliders: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
   mail: "M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2zM22 6l-10 7L2 6",
   info: "M12 22a10 10 0 100-20 10 10 0 000 20zM12 16v-4M12 8h.01",
+  table: "M3 5a2 2 0 012-2h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5zM3 9h18M9 21V9",
 };
 
 export function Icon({ name, size = 18 }) {
@@ -190,27 +191,39 @@ export function Empty({ title, children, action, icon = "calendar" }) {
   );
 }
 
-export function Modal({ title, subtitle, onClose, wide, children }) {
+export function Modal({ title, subtitle, onClose, wide, busy = false, children }) {
   useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && onClose();
+    const onKey = (e) => {
+      if (e.key === "Escape" && !busy) onClose();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, busy]);
 
   return (
-    <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div
+      className="backdrop"
+      onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}
+    >
       <section
         className={`modal ${wide ? "wide" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
+        aria-describedby={subtitle ? "modal-subtitle" : undefined}
       >
         <header className="modal-head">
           <div>
             <h2 id="modal-title">{title}</h2>
-            {subtitle && <p>{subtitle}</p>}
+            {subtitle && <p id="modal-subtitle">{subtitle}</p>}
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={onClose}
+            disabled={busy}
+            aria-label="Close"
+          >
             <Icon name="close" />
           </button>
         </header>
@@ -223,16 +236,23 @@ export function Modal({ title, subtitle, onClose, wide, children }) {
 /** Confirmation dialog, with an optional required reason (used for rejections). */
 export function ConfirmDialog({ dialog, onClose }) {
   const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
   const needsReason = Boolean(dialog.reasonLabel);
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    dialog.onConfirm(reason);
-    onClose();
+    if (busy) return;
+    setBusy(true);
+    try {
+      await dialog.onConfirm(reason);
+      onClose();
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
-    <Modal title={dialog.title} subtitle={dialog.body} onClose={onClose}>
+    <Modal title={dialog.title} subtitle={dialog.body} onClose={onClose} busy={busy}>
       <form onSubmit={submit}>
         {needsReason && (
           <div className="modal-body">
@@ -243,6 +263,7 @@ export function ConfirmDialog({ dialog, onClose }) {
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder={dialog.reasonPlaceholder}
+                disabled={busy}
                 autoFocus
                 required
               />
@@ -250,16 +271,16 @@ export function ConfirmDialog({ dialog, onClose }) {
           </div>
         )}
         <footer className="modal-foot">
-          <button type="button" className="btn" onClick={onClose}>
+          <button type="button" className="btn" onClick={onClose} disabled={busy}>
             Cancel
           </button>
           <button
             type="submit"
             className={`btn ${dialog.danger ? "danger" : "primary"}`}
-            disabled={needsReason && !reason.trim()}
+            disabled={busy || (needsReason && !reason.trim())}
             autoFocus={!needsReason}
           >
-            {dialog.confirmLabel}
+            {busy ? "Please wait…" : dialog.confirmLabel}
           </button>
         </footer>
       </form>
