@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ROLE_META } from "../lib/roles";
+import AuthVisual from "./AuthVisual";
 import ForgotPassword from "./ForgotPassword";
 import { Icon, Logo } from "./ui";
 
@@ -71,33 +71,18 @@ export default function Auth({ app }) {
           </div>
         </div>
 
-        <div className="auth-pitch">
-          <span className="auth-kicker">
-            <Icon name="sparkles" size={14} /> Role-Based Academic Operations
-          </span>
-          <h1>Every campus event, meeting &amp; venue in sync.</h1>
-          <p>
-            Real-time approvals, venue clash prevention, maintenance task routing, and role-based
-            in-app &amp; email notifications.
-          </p>
+        <AuthVisual />
 
-          <ul className="role-list">
-            {ROLE_ROWS.map((r) => (
-              <li key={r}>
-                <span className={`role-ico ${ROLE_META[r].tone}`}>
-                  <Icon name={ROLE_ICON[r]} size={16} />
-                </span>
-                <div>
-                  <strong>{ROLE_META[r].label}</strong>
-                  <span>{ROLE_META[r].summary}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="auth-foot">
-          <span>Multi-Stage Approval Workflow · Persistent In-App &amp; Email Notifications</span>
+        <div className="auth-hero-copy">
+          <h1>Campus operations, beautifully in sync.</h1>
+          <p>One connected workspace for every event, meeting and venue.</p>
+          <div className="auth-pillars" aria-label="Core capabilities">
+            <span>Events</span>
+            <i aria-hidden="true">·</i>
+            <span>Meetings</span>
+            <i aria-hidden="true">·</i>
+            <span>Venues</span>
+          </div>
         </div>
       </section>
 
